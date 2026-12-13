@@ -18,11 +18,28 @@ the reMarkable Paper Pro family, as an [AppLoad](https://github.com/asivery/rm-a
   the total and the previous rolls. Each roll is numbered, so rolling the same
   result twice still visibly changes the screen.
 
-- **Notes** (top left): a blank page to write on with the pen, during a game.
+- **Games** (top left): a match tracker for competitive 1 against 1 Magic,
+  best of three, from 20 life.
+  - **New match**: your deck (one of yours, or New…), who you're playing
+    against (typed), who won the toss.
+  - **The match**: life totals on top (tap halves, −5/+5, each player's
+    history and mulligans), notes written with the pen below, a page per game.
+    I won, Draw or They won ends a game and starts the next (its loser on the
+    play) until a player has won two. The top bar has the games (G1, G2…), the
+    deck, the opponent, the toss and who's on the play: tap one to change it.
+  - **The decks**: each with its record; open one for its matches, newest
+    first, and open a match to see or go on with it.
 
-Life totals, rolls and notes are saved in `~/.local/share/dice/state.json`, so a game
-survives closing the app. The backend (`backend/`) only does that saving; the
-frontend is `ui/main.qml`.
+  Matches are files in `~/.local/share/dice/decks/<deck>/`: `<date> vs
+  <opponent>.json` (deck, opponent, toss, score, result, and per game who was
+  on the play, the mulligans, the winner and the life totals), and each game's
+  notes as an image beside it, `… - game 1.svg`. `~/.local/share/dice/matches.csv`
+  lists every match, a line each, for spreadsheets.
+
+Life totals and rolls are saved in `~/.local/share/dice/state.json`, so a game
+survives closing the app. The backend (`backend/`) does that saving and reads
+and writes the matches' files; the frontend is `ui/` (`main.qml`, the tracker
+in `Matches.qml` and `Tracker.qml`).
 
 ## Building
 

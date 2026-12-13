@@ -10,6 +10,13 @@ Rectangle {
     readonly property int msgSave: 1
     readonly property int msgState: 100
     readonly property int msgStroke: 101   // a pen stroke: {"eraser", "points": [x, y, ...]} in screen pixels
+    // The match tracker's files, by path in the data folder
+    readonly property int msgLibrary: 2    // every deck and its matches, please
+    readonly property int msgWrite: 3      // "path\ncontents"
+    readonly property int msgRead: 4       // "path"
+    readonly property int msgMove: 5       // "from\nto"
+    readonly property int msgDecks: 102    // {decks: [{name, matches: [{file, match}]}]}
+    readonly property int msgFile: 103     // "path\ncontents"
 
     property string tab: "life"
 
@@ -35,9 +42,9 @@ Rectangle {
     property var history: []        // descriptions of previous rolls, newest first
     property int rollNumber: 0      // shown with each roll, so rolling the same result again visibly changes the screen
 
-    // Free-hand notes
-    property bool notesOpen: false
-    property var notes: []          // strokes, each a flat list of x, y coordinates
+    // The match tracker: the match being played (its file), the decks
+    property string currentMatch: ""
+    property var decks: []          // [{name, matches: [{file, match}]}]
 
     // Called by AppLoad when the app is closed; stops the backend
     function unloading() {
@@ -136,8 +143,148 @@ Rectangle {
             lastRoll: root.lastRoll,
             history: root.history,
             rollNumber: root.rollNumber,
-            notes: root.notes
+            currentMatch: root.currentMatch
         }))
+    }
+
+    // Matches: decks/<deck>/<date> vs <opponent>.json, each game's notes
+    // beside it as an image, <…> - game N.svg; matches.csv lists them all
+    function fileName(text) {
+        return text.replace(/[\/\\:*?"<>|]/g, "-").trim() || "Untitled"
+    }
+
+    function notesFile(file, game) {
+        return file.replace(/\.json$/, "") + " - game " + (game + 1) + ".svg"
+    }
+
+    function refreshLibrary() {
+        backend.sendMessage(root.msgLibrary, "")
+    }
+
+    function newMatch(deck, opponent, toss) {
+        const started = new Date()
+        const pad = n => String(n).padStart(2, "0")
+        const stamp = started.getFullYear() + "-" + pad(started.getMonth() + 1) + "-" + pad(started.getDate())
+            + " " + pad(started.getHours()) + "h" + pad(started.getMinutes())
+        const match = {
+            format: "dice-match 1",
+            deck: deck,
+            opponent: opponent,
+            started: started.toISOString(),
+            finished: null,
+            toss: toss,
+            score: { me: 0, opponent: 0, draws: 0 },
+            result: null,
+            // The toss's winner plays first
+            games: [{ onThePlay: toss, mulligans: { me: 0, opponent: 0 }, winner: null, life: [{ me: 20, opponent: 20 }] }]
+        }
+        const file = "decks/" + fileName(deck) + "/" + stamp + " vs " + fileName(opponent) + ".json"
+        openMatch(file, match)
+        saveMatch()
+    }
+
+    function openMatch(file, match) {
+        matchesView.visible = false
+        tracker.open(match, file, match.games.map(() => []))
+        // The notes, from their images
+        for (let i = 0; i < match.games.length; i++) {
+            backend.sendMessage(root.msgRead, notesFile(file, i))
+        }
+        if (!match.finished) {
+            root.currentMatch = file
+            root.save()
+        }
+    }
+
+    // The notes as an image: a polyline per stroke
+    function svgOf(strokes) {
+        const width = Math.round(tracker.notesWidth), height = Math.round(tracker.notesHeight)
+        let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 '
+            + width + " " + height + '">\n<rect width="100%" height="100%" fill="white"/>\n'
+        for (const stroke of strokes) {
+            const points = []
+            for (let i = 0; i + 1 < stroke.length; i += 2) {
+                points.push(stroke[i].toFixed(1) + "," + stroke[i + 1].toFixed(1))
+            }
+            svg += '<polyline fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="'
+                + points.join(" ") + '"/>\n'
+        }
+        return svg + "</svg>\n"
+    }
+
+    function strokesOf(svg) {
+        const strokes = []
+        const found = /points="([^"]*)"/g
+        let match
+        while ((match = found.exec(svg)) !== null) {
+            strokes.push(match[1].trim().split(/[\s,]+/).filter(n => n).map(Number))
+        }
+        return strokes
+    }
+
+    function saveMatch() {
+        matchTimer.restart()
+    }
+
+    Timer {
+        id: matchTimer
+        interval: 800
+        onTriggered: {
+            if (!tracker.match) {
+                return
+            }
+            backend.sendMessage(root.msgWrite, tracker.file + "\n" + JSON.stringify(tracker.match, null, 2))
+            for (let i = 0; i < tracker.match.games.length; i++) {
+                backend.sendMessage(root.msgWrite, notesFile(tracker.file, i) + "\n" + svgOf(tracker.notes[i] || []))
+            }
+            if (tracker.match.finished && root.currentMatch === tracker.file) {
+                root.currentMatch = ""
+                root.save()
+            }
+            root.refreshLibrary() // and matches.csv with it
+        }
+    }
+
+    // A match moved to another deck: its files go along
+    function changeDeck(deck) {
+        const file = "decks/" + fileName(deck) + "/" + tracker.file.slice(tracker.file.lastIndexOf("/") + 1)
+        if (file === tracker.file) {
+            return
+        }
+        backend.sendMessage(root.msgMove, tracker.file + "\n" + file)
+        for (let i = 0; i < tracker.match.games.length; i++) {
+            backend.sendMessage(root.msgMove, notesFile(tracker.file, i) + "\n" + notesFile(file, i))
+        }
+        if (root.currentMatch === tracker.file) {
+            root.currentMatch = file
+            root.save()
+        }
+        tracker.file = file
+        tracker.match.deck = deck
+        tracker.changed()
+    }
+
+    // Every match, a line each, for spreadsheets
+    function writeCsv() {
+        const quote = text => '"' + String(text === null || text === undefined ? "" : text).replace(/"/g, '""') + '"'
+        const lines = [["started", "deck", "opponent", "toss", "result", "score", "games"].concat(
+            [1, 2, 3].reduce((all, n) => all.concat(["g" + n + " winner", "g" + n + " on the play", "g" + n + " my mulligans",
+                "g" + n + " their mulligans", "g" + n + " my life", "g" + n + " their life"]), [])).join(",")]
+        for (const deck of root.decks) {
+            for (const entry of deck.matches) {
+                const m = entry.match
+                const row = [m.started, m.deck, m.opponent, m.toss, m.result || "playing",
+                    m.score.me + "-" + m.score.opponent, m.games.length]
+                for (let n = 0; n < 3; n++) {
+                    const g = m.games[n]
+                    const last = g ? g.life[g.life.length - 1] : null
+                    row.push(g ? g.winner : "", g ? g.onThePlay : "", g ? g.mulligans.me : "", g ? g.mulligans.opponent : "",
+                        last ? last.me : "", last ? last.opponent : "")
+                }
+                lines.push(row.map(quote).join(","))
+            }
+        }
+        backend.sendMessage(root.msgWrite, "matches.csv\n" + lines.join("\n") + "\n")
     }
 
     AppLoad {
@@ -145,9 +292,26 @@ Rectangle {
         applicationID: "dice"
         onMessageReceived: (type, contents) => {
             if (type === root.msgStroke) {
-                if (root.notesOpen) {
-                    const stroke = JSON.parse(contents)
-                    notesInk.addScreenStroke(stroke.points, stroke.eraser)
+                if (tracker.visible) {
+                    tracker.penStroke(JSON.parse(contents))
+                }
+                return
+            }
+            if (type === root.msgDecks) {
+                root.decks = JSON.parse(contents).decks
+                const playing = root.decks.reduce((all, d) => all.concat(d.matches), []).find(m => m.file === root.currentMatch)
+                matchesView.unfinished = playing && !playing.match.finished ? playing : null
+                root.writeCsv()
+                return
+            }
+            if (type === root.msgFile) {
+                // A game's notes, for the match open
+                const at = contents.indexOf("\n")
+                const path = contents.slice(0, at)
+                for (let i = 0; tracker.match && i < tracker.match.games.length; i++) {
+                    if (path === root.notesFile(tracker.file, i)) {
+                        tracker.setNotes(i, root.strokesOf(contents.slice(at + 1)))
+                    }
                 }
                 return
             }
@@ -174,7 +338,8 @@ Rectangle {
             root.lastRoll = state.lastRoll || null
             root.history = state.history || []
             root.rollNumber = state.rollNumber || 0
-            root.notes = state.notes || []
+            root.currentMatch = state.currentMatch || ""
+            root.refreshLibrary()
         }
     }
 
@@ -204,6 +369,7 @@ Rectangle {
         }
     }
 
+    // The match tracker: decks, their matches, a match being played
     Button {
         anchors {
             top: parent.top
@@ -211,13 +377,14 @@ Rectangle {
             left: parent.left
             leftMargin: 16
         }
-        width: 130
+        width: 150
         height: 80
-        text: "Notes"
+        text: "Games"
         fontSize: 34
         onClicked: {
-            notesInk.strokes = root.notes
-            root.notesOpen = true
+            root.refreshLibrary()
+            matchesView.deck = ""
+            matchesView.visible = true
         }
     }
 
@@ -525,86 +692,28 @@ Rectangle {
         }
     }
 
-    // A blank page to write on with the pen, over everything else
-    Rectangle {
-        id: notesPage
+    Matches {
+        id: matchesView
         anchors.fill: parent
         z: 100
-        visible: root.notesOpen
-        color: "white"
+        decks: root.decks
+        onClose: visible = false
+        onOpenMatch: (file, match) => root.openMatch(file, match)
+        onNewMatch: (deck, opponent, toss) => root.newMatch(deck, opponent, toss)
+    }
 
-        // Nothing below reacts while the page is open
-        MouseArea {
-            anchors.fill: parent
-        }
-
-        Button {
-            anchors {
-                top: parent.top
-                topMargin: 16
-                left: parent.left
-                leftMargin: 16
-            }
-            width: 130
-            height: 80
-            text: "Back"
-            fontSize: 34
-            onClicked: root.notesOpen = false
-        }
-        Button {
-            id: clearNotesButton
-            anchors {
-                top: parent.top
-                topMargin: 16
-                right: parent.right
-                rightMargin: 16
-            }
-            width: 130
-            height: 80
-            property bool confirming: false
-            text: confirming ? "Sure?" : "Clear"
-            fontSize: 34
-            checked: confirming
-            onClicked: {
-                if (!confirming) {
-                    confirming = true
-                    clearNotesTimer.restart()
-                    return
-                }
-                confirming = false
-                notesInk.clear()
-            }
-            Timer {
-                id: clearNotesTimer
-                interval: 3000
-                onTriggered: clearNotesButton.confirming = false
-            }
-        }
-
-        Rectangle {
-            anchors {
-                top: parent.top
-                topMargin: 112
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-                margins: 16
-            }
-            border.width: 3
-            radius: 12
-
-            // Native ink while the page is open: hidden with it, it gives the
-            // pen back to the rest of the app
-            NativeInk {
-                id: notesInk
-                anchors.fill: parent
-                anchors.margins: 4
-                lineWidth: 4
-                onStrokesEdited: {
-                    root.notes = strokes
-                    root.save()
-                }
-            }
+    Tracker {
+        id: tracker
+        anchors.fill: parent
+        z: 101
+        decks: root.decks.map(d => d.name)
+        onSave: root.saveMatch()
+        onChangeDeck: deck => root.changeDeck(deck)
+        onBack: {
+            visible = false
+            root.refreshLibrary()
+            matchesView.deck = tracker.match ? tracker.match.deck : ""
+            matchesView.visible = true
         }
     }
 
@@ -792,31 +901,6 @@ Rectangle {
                     onClicked: panel.change(5 * root.lifeScale)
                 }
             }
-        }
-    }
-
-    component Button: Rectangle {
-        id: button
-        property string text
-        property bool checked: false
-        property int fontSize: 28
-        signal clicked()
-
-        height: parent.height
-        radius: 8
-        border.width: 3
-        color: checked ? "black" : "white"
-
-        Text {
-            anchors.centerIn: parent
-            text: button.text
-            font.pixelSize: button.fontSize
-            color: button.checked ? "white" : "black"
-        }
-        TapHandler {
-            // Takes the tap for itself, so the player panel around a button doesn't also count it
-            gesturePolicy: TapHandler.WithinBounds
-            onTapped: button.clicked()
         }
     }
 }
