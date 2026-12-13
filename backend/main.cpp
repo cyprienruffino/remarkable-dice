@@ -3,7 +3,9 @@
 // and writes the match tracker's files (decks/<deck>/<match>.json) for it.
 
 #include "appload.h"
+#include "http_share.h"
 #include "pen_strokes.h"
+#include "share_page.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -26,6 +28,8 @@ constexpr int MSG_READ = 4;    // frontend -> backend: "path"
 constexpr int MSG_MOVE = 5;    // frontend -> backend: "from\nto"
 constexpr int MSG_REMOVE = 6;  // frontend -> backend: "path", into the trash folder
 constexpr int MSG_MKDIR = 7;   // frontend -> backend: "path"
+constexpr int MSG_SHARE = 8;   // frontend -> backend: "on" or "off", sharing the matches over Wi-Fi
+constexpr int MSG_SHARING = 104; // backend -> frontend: {"on", "url"}
 constexpr int MSG_DECKS = 102; // backend -> frontend: {"decks": [{"name", "matches": [{"file", "match": {…}}]}]}
 constexpr int MSG_FILE = 103;  // backend -> frontend: "path\ncontents" ("" if none)
 constexpr int MSG_STATE = 100; // backend -> frontend: saved state as JSON, "{}" if none
@@ -148,6 +152,48 @@ void save(const std::string &state)
     writeFile(statePath(), state);
 }
 
+// The Wi-Fi page's answers: the page, the library, a file, everything zipped
+share::Server::Response answer(const std::string &path, const std::string &query)
+{
+    namespace fs = std::filesystem;
+    if (path == "/" || path == "/index.html") {
+        return { "200 OK", "text/html; charset=utf-8", SHARE_PAGE };
+    }
+    if (path == "/api/library") {
+        return { "200 OK", "application/json", library() };
+    }
+    if (path.rfind("/file/", 0) == 0) {
+        const fs::path file = dataPath(path.substr(6));
+        if (file.empty() || !fs::is_regular_file(file) || file.filename() == "state.json") {
+            return { "404 Not Found", "text/plain", "No such file" };
+        }
+        const std::string extension = file.extension().string();
+        const std::string type = extension == ".json" ? "application/json; charset=utf-8"
+            : extension == ".svg" ? "image/svg+xml" : extension == ".csv" ? "text/csv; charset=utf-8" : "application/octet-stream";
+        return { "200 OK", type, readFile(file), query == "download" ? file.filename().string() : "" };
+    }
+    if (path == "/all.zip") {
+        // The decks' files and matches.csv, as they are in the data folder
+        share::Zip zip;
+        std::error_code error;
+        std::vector<fs::path> files;
+        for (const fs::directory_entry &entry : fs::recursive_directory_iterator(dataDir() / "decks", error)) {
+            if (entry.is_regular_file()) {
+                files.push_back(entry.path());
+            }
+        }
+        std::sort(files.begin(), files.end());
+        if (fs::exists(dataDir() / "matches.csv")) {
+            files.push_back(dataDir() / "matches.csv");
+        }
+        for (const fs::path &file : files) {
+            zip.add("games/" + fs::relative(file, dataDir()).string(), readFile(file));
+        }
+        return { "200 OK", "application/zip", zip.finish(), "games.zip" };
+    }
+    return { "404 Not Found", "text/plain", "Not found" };
+}
+
 // "first\nsecond" split at its first newline
 std::pair<std::string, std::string> splitLine(const std::string &text)
 {
@@ -187,10 +233,13 @@ int main(int argc, char *argv[])
     rmpen::StrokeReader pen;
     pen.open();
 
+    // Sharing the matches over Wi-Fi, while asked to
+    share::Server server;
+
     appload::Message message;
     while (true) {
-        pollfd fds[2] = { { appload.fd(), POLLIN, 0 }, { pen.fd(), POLLIN, 0 } };
-        if (poll(fds, pen.fd() == -1 ? 1 : 2, -1) < 0) {
+        pollfd fds[3] = { { appload.fd(), POLLIN, 0 }, { pen.fd(), POLLIN, 0 }, { server.fd(), POLLIN, 0 } };
+        if (poll(fds, 3, -1) < 0) {
             if (errno == EINTR) {
                 continue;
             }
@@ -198,6 +247,9 @@ int main(int argc, char *argv[])
         }
         if (pen.fd() != -1 && (fds[1].revents & POLLIN)) {
             pen.read([&](const rmpen::Stroke &stroke) { appload.send(MSG_STROKE, strokeJson(stroke)); });
+        }
+        if (server.fd() != -1 && (fds[2].revents & POLLIN)) {
+            server.accept();
         }
         if (!(fds[0].revents & (POLLIN | POLLHUP | POLLERR))) {
             continue;
@@ -247,6 +299,16 @@ int main(int argc, char *argv[])
                 std::filesystem::create_directories(dataDir() / "trash", error);
                 std::filesystem::rename(path, dataDir() / "trash" / path.filename(), error);
             }
+            break;
+        }
+        case MSG_SHARE: {
+            std::string url;
+            if (message.contents == "on") {
+                url = server.start(answer);
+            } else {
+                server.stop();
+            }
+            appload.send(MSG_SHARING, std::string("{\"on\":") + (url.empty() ? "false" : "true") + ",\"url\":" + jsonString(url) + "}");
             break;
         }
         case MSG_MKDIR: {

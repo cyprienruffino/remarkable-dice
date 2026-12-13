@@ -29,6 +29,11 @@ the reMarkable Paper Pro family, as an [AppLoad](https://github.com/asivery/rm-a
     deck, the opponent, the toss and who's on the play: tap one to change it.
   - **The decks**: each with its record; open one for its matches, newest
     first, and open a match to see or go on with it.
+  - **Share over Wi-Fi** (on the decks screen) serves a page at
+    `http://<the tablet's address>:8080` for browsers on the same network: the
+    decks, their matches, each game's life totals, mulligans and notes, and
+    downloads (a match's JSON, its notes, matches.csv, or everything as a zip).
+    The server is `backend/http_share.h`, from nix-remarkable-sdk.
 
   Matches are files in `~/.local/share/dice/decks/<deck>/`: `<date> vs
   <opponent>.json` (deck, opponent, toss, score, result, and per game who was

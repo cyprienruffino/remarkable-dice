@@ -17,6 +17,8 @@ Rectangle {
     readonly property int msgMove: 5       // "from\nto"
     readonly property int msgDecks: 102    // {decks: [{name, matches: [{file, match}]}]}
     readonly property int msgFile: 103     // "path\ncontents"
+    readonly property int msgShare: 8      // "on" or "off": the matches over Wi-Fi
+    readonly property int msgSharing: 104  // {on, url}
 
     property string tab: "life"
 
@@ -295,6 +297,12 @@ Rectangle {
                 if (tracker.visible) {
                     tracker.penStroke(JSON.parse(contents))
                 }
+                return
+            }
+            if (type === root.msgSharing) {
+                const sharing = JSON.parse(contents)
+                matchesView.sharing = sharing.on
+                matchesView.shareUrl = sharing.url
                 return
             }
             if (type === root.msgDecks) {
@@ -700,6 +708,7 @@ Rectangle {
         onClose: visible = false
         onOpenMatch: (file, match) => root.openMatch(file, match)
         onNewMatch: (deck, opponent, toss) => root.newMatch(deck, opponent, toss)
+        onShare: on => backend.sendMessage(root.msgShare, on ? "on" : "off")
     }
 
     Tracker {

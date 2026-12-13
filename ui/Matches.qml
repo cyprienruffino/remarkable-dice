@@ -16,6 +16,10 @@ Rectangle {
     signal openMatch(string file, var match)
     signal newMatch(string deck, string opponent, string toss)
     signal removeMatch(string file)
+    // Sharing the matches over Wi-Fi: a page to browse and download them
+    property bool sharing: false
+    property string shareUrl: ""
+    signal share(bool on)
 
     readonly property var deckMatches: {
         const found = decks.find(d => d.name === deck)
@@ -74,6 +78,35 @@ Rectangle {
                 text: "New match"
                 fontSize: 30
                 onClicked: form.open(matches.deck)
+            }
+        }
+
+        // Over Wi-Fi: browsers on the same network see the matches
+        Row {
+            width: parent.width
+            spacing: 16
+            Button {
+                id: shareButton
+                width: implicitWidth
+                height: 72
+                text: matches.sharing ? "Stop sharing" : "Share over Wi-Fi"
+                fontSize: 28
+                checked: matches.sharing
+                onClicked: matches.share(!matches.sharing)
+            }
+            Column {
+                visible: matches.sharing
+                width: parent.width - shareButton.width - 16
+                spacing: 2
+                Text { text: "In a browser on the same Wi-Fi, open"; font.pixelSize: 22 }
+                Text { width: parent.width; elide: Text.ElideRight; text: matches.shareUrl; font.pixelSize: 28; font.bold: true }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: "Type the http:// too: without it, browsers try https://, and the page won't load."
+                    font.pixelSize: 18
+                    color: "#444"
+                }
             }
         }
 
