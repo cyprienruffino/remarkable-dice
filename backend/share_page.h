@@ -58,10 +58,9 @@ function showMatch(file) {
         + `<p>${when(m.started)} · toss ${m.toss === "me" ? "won" : "lost"} · <b>${result(m)}</b> · <a href="${fileUrl(file)}?download">JSON</a>`
         + ` · <a href="#deck=${encodeURIComponent(m.deck)}">${esc(m.deck)}</a></p>`
     m.games.forEach((g, i) => {
-        const last = g.life[g.life.length - 1]
         const totals = who => g.life.map(e => e[who]).filter((t, k, all) => k === 0 || t !== all[k - 1]).join(" → ")
         html += `<div class="game"><h3>Game ${i + 1}: ${g.winner === "me" ? "won" : g.winner === "opponent" ? "lost" : g.winner === "draw" ? "drawn" : "playing"}`
-            + ` <span class="muted">${last.me}–${last.opponent}</span></h3>`
+            + `</h3>`
             + `<p>On the play: ${side(g.onThePlay)} · mulligans: me ${g.mulligans.me}, them ${g.mulligans.opponent}</p>`
             + `<p>My life: ${totals("me")}<br>Their life: ${totals("opponent")}</p>`
             + `<a href="${fileUrl(notesFile(file, i))}?download"><img src="${fileUrl(notesFile(file, i))}" alt="Notes, game ${i + 1}"></a></div>`
