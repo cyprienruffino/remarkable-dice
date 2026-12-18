@@ -23,6 +23,7 @@ Rectangle {
     signal save()               // the match or its notes changed
     signal back()               // to the list of matches
     signal changeDeck(string deck)
+    signal rematch()            // a new match, same deck and opponent
 
     readonly property var game: match && match.games[shown] ? match.games[shown] : null
     readonly property var life: game ? game.life[game.life.length - 1] : ({ me: 20, opponent: 20 })
@@ -221,6 +222,14 @@ Rectangle {
                     tracker.finishMatch()
                 }
                 Timer { id: endTimer; interval: 3000; onTriggered: endButton.confirming = false }
+            }
+            Button {
+                width: implicitWidth
+                height: 64
+                visible: !!tracker.match && !!tracker.match.finished
+                text: "Rematch"
+                fontSize: 24
+                onClicked: tracker.rematch()
             }
         }
         Rectangle { width: parent.width; height: 3; color: "black" }

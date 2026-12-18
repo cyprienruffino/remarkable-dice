@@ -26,6 +26,12 @@ Rectangle {
         return found ? found.matches.slice().reverse() : []
     }
 
+    // A new match against the same opponent with the same deck: the form,
+    // filled in, for the toss
+    function rematch(deck, opponent) {
+        form.open(deck, opponent)
+    }
+
     function record(list) {
         let won = 0, lost = 0, drawn = 0
         for (const entry of list) {
@@ -222,10 +228,12 @@ Rectangle {
         property string deck: ""
         property string opponent: ""
         property string toss: "me"
+        property bool rematch: false  // opened from a match, filled in
 
-        function open(deck) {
+        function open(deck, opponent) {
             form.deck = deck || (matches.decks.length ? matches.decks[matches.decks.length - 1].name : "")
-            form.opponent = ""
+            form.opponent = opponent || ""
+            form.rematch = !!opponent
             form.toss = "me"
             visible = true
         }
@@ -237,7 +245,7 @@ Rectangle {
             Row {
                 width: parent.width
                 height: 80
-                Text { width: parent.width - 150; height: parent.height; verticalAlignment: Text.AlignVCenter; text: "New match"; font.pixelSize: 44; font.bold: true }
+                Text { width: parent.width - 150; height: parent.height; verticalAlignment: Text.AlignVCenter; text: form.rematch ? "Rematch" : "New match"; font.pixelSize: 44; font.bold: true }
                 Button { width: 150; text: "Cancel"; fontSize: 30; onClicked: form.visible = false }
             }
 

@@ -724,6 +724,10 @@ Rectangle {
             matchesView.deck = tracker.match ? tracker.match.deck : ""
             matchesView.visible = true
         }
+        onRematch: {
+            back()
+            matchesView.rematch(tracker.match.deck, tracker.match.opponent)
+        }
     }
 
     component PlayerPanel: Item {
