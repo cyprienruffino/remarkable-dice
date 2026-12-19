@@ -18,6 +18,10 @@ the reMarkable Paper Pro family, as an [AppLoad](https://github.com/asivery/rm-a
   the total and the previous rolls. Each roll is numbered, so rolling the same
   result twice still visibly changes the screen.
 
+- **Notes**: a drawer on the right edge, folded by default (the arrow and pen
+  tab), opens a white page to write on freehand with the pen. The notes are
+  kept, as `notes.svg` in the app's data folder; Clear empties the page.
+
 - **Games** (top left): a match tracker for competitive 1 against 1 Magic,
   best of three, from 20 life.
   - **New match**: your deck (one of yours, or New…), who you're playing

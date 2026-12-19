@@ -6,5 +6,7 @@
         <file>ui/TextPanel.qml</file>
         <file>ui/Matches.qml</file>
         <file>ui/Tracker.qml</file>
+        <file>ui/NotesDrawer.qml</file>
+        <file>ui/icons/pen.png</file>
     </qresource>
 </RCC>

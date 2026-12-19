@@ -62,6 +62,10 @@ Rectangle {
 
     // Called by AppLoad when the app is closed; stops the backend
     function unloading() {
+        if (notesTimer.running) {
+            notesTimer.stop()
+            notesTimer.triggered()
+        }
         backend.terminate()
     }
 
@@ -211,8 +215,8 @@ Rectangle {
     }
 
     // The notes as an image: a polyline per stroke
-    function svgOf(strokes) {
-        const width = Math.round(tracker.notesWidth), height = Math.round(tracker.notesHeight)
+    function svgOf(strokes, inkWidth, inkHeight) {
+        const width = Math.round(inkWidth || tracker.notesWidth), height = Math.round(inkHeight || tracker.notesHeight)
         let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 '
             + width + " " + height + '">\n<rect width="100%" height="100%" fill="white"/>\n'
         for (const stroke of strokes) {
@@ -306,8 +310,13 @@ Rectangle {
         applicationID: "dice"
         onMessageReceived: (type, contents) => {
             if (type === root.msgStroke) {
-                if (tracker.visible && root.nativeInk) {
+                if (!root.nativeInk) {
+                    return
+                }
+                if (tracker.visible) {
                     tracker.penStroke(JSON.parse(contents))
+                } else if (notesDrawer.visible) {
+                    notesDrawer.penStroke(JSON.parse(contents))
                 }
                 return
             }
@@ -328,6 +337,10 @@ Rectangle {
                 // A game's notes, for the match open
                 const at = contents.indexOf("\n")
                 const path = contents.slice(0, at)
+                if (path === root.notesPath) {
+                    notesDrawer.strokes = root.strokesOf(contents.slice(at + 1))
+                    return
+                }
                 for (let i = 0; tracker.match && i < tracker.match.games.length; i++) {
                     if (path === root.notesFile(tracker.file, i)) {
                         tracker.setNotes(i, root.strokesOf(contents.slice(at + 1)))
@@ -360,6 +373,7 @@ Rectangle {
             root.rollNumber = state.rollNumber || 0
             root.currentMatch = state.currentMatch || ""
             root.refreshLibrary()
+            backend.sendMessage(root.msgRead, root.notesPath)
         }
     }
 
@@ -710,6 +724,24 @@ Rectangle {
                 width: diceView.width
             }
         }
+    }
+
+    // The drawer's freehand notes, as an image in the data folder
+    readonly property string notesPath: "notes.svg"
+
+    NotesDrawer {
+        id: notesDrawer
+        anchors.fill: parent
+        z: 50
+        visible: !matchesView.visible && !tracker.visible
+        onEdited: notesTimer.restart()
+    }
+
+    Timer {
+        id: notesTimer
+        interval: 800
+        onTriggered: backend.sendMessage(root.msgWrite, root.notesPath + "\n"
+            + root.svgOf(notesDrawer.strokes, notesDrawer.inkWidth, notesDrawer.inkHeight))
     }
 
     Matches {
