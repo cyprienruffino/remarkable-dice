@@ -50,6 +50,22 @@ survives closing the app. The backend (`backend/`) does that saving and reads
 and writes the matches' files; the frontend is `ui/` (`main.qml`, the tracker
 in `Matches.qml` and `Tracker.qml`).
 
+## With reNix
+
+[reNix](https://github.com/cyprienruffino/reNix) builds and installs it (a
+plain AppLoad app: no recipe of its own needed). In your config's flake
+inputs:
+
+```nix
+dice = { url = "github:cyprienruffino/remarkable-dice"; flake = false; };
+```
+
+and in its home-manager configuration:
+
+```nix
+remarkable.appload.apps.dice.src = inputs.dice;
+```
+
 ## Building
 
 In `nix develop` (from [nix-remarkable-sdk](https://github.com/cyprienruffino/nix-remarkable-sdk)):
