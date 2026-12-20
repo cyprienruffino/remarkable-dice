@@ -4,12 +4,12 @@ import net.asivery.AppLoad 1.0
 Rectangle {
     id: root
 
-    // Whether xochitl's native ink works here: it needs the SDK's rm-sdk
+    // Whether xochitl's native ink works here: it needs the xochitl-helpers
     // xovi extension. Without it NativeInk lets the pen draw as a mouse, and
     // the backend's strokes would be drawn a second time, so they're dropped.
     readonly property bool nativeInk: {
         try {
-            Qt.createQmlObject("import RmSdk; import QtQml; QtObject {}", root).destroy()
+            Qt.createQmlObject("import XochitlHelpers; import QtQml; QtObject {}", root).destroy()
             return true
         } catch (error) {
             return false
