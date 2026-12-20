@@ -37,7 +37,7 @@ the reMarkable Paper Pro family, as an [AppLoad](https://github.com/asivery/rm-a
     `http://<the tablet's address>:8080` for browsers on the same network: the
     decks, their matches, each game's life totals, mulligans and notes, and
     downloads (a match's JSON, its notes, matches.csv, or everything as a zip).
-    The server is `backend/http_share.h`, from nix-remarkable-sdk.
+    The server is `http_share.h`, from [xochitl-helpers](https://github.com/cyprienruffino/xochitl-helpers).
 
   Matches are files in `~/.local/share/dice/decks/<deck>/`: `<date> vs
   <opponent>.json` (deck, opponent, toss, score, result, and per game who was
@@ -57,7 +57,7 @@ plain AppLoad app: no recipe of its own needed). In your config's flake
 inputs:
 
 ```nix
-dice = { url = "github:cyprienruffino/remarkable-dice"; flake = false; };
+dice = { url = "git+https://github.com/cyprienruffino/remarkable-dice?submodules=1"; flake = false; };
 ```
 
 and in its home-manager configuration:
@@ -67,6 +67,10 @@ remarkable.appload.apps.dice.src = inputs.dice;
 ```
 
 ## Building
+
+The helpers (native ink, the pen's strokes, Wi-Fi sharing) are the
+[xochitl-helpers](https://github.com/cyprienruffino/xochitl-helpers) submodule:
+clone with `git clone --recursive`, or run `git submodule update --init`.
 
 In `nix develop` (from [nix-remarkable-sdk](https://github.com/cyprienruffino/nix-remarkable-sdk)):
 

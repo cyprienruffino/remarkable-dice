@@ -16,5 +16,5 @@ jobs:
     with:
       kind: appload
       name: "dice"
-      url: "github:cyprienruffino/remarkable-dice"
+      url: "git+https://github.com/cyprienruffino/remarkable-dice?submodules=1"
     secrets: inherit
