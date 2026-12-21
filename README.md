@@ -36,8 +36,19 @@ writing at the pen's native speed, it also needs
 [xochitl-helpers](https://github.com/cyprienruffino/xochitl-helpers)' xovi
 extension; without it the notes still work, drawn more slowly.
 
-With [reNix](https://github.com/cyprienruffino/reNix), add the repo to your
-configuration's flake inputs:
+To install the latest release from a PC, with the tablet in developer mode
+and connected over USB (or replace `10.11.99.1` with its address on Wi-Fi):
+
+```sh
+curl -L https://github.com/cyprienruffino/remarkable-dice/releases/latest/download/dice-aarch64.tar.gz | ssh root@10.11.99.1 'tar -xzf - -C /home/root/xovi/exthome/appload/'
+```
+
+then tap **Reload** in AppLoad's menu. To update, run it again with the app
+closed. SSH asks for the tablet's password, shown in its settings on the
+*Copyrights and licenses* page.
+
+Or, with [reNix](https://github.com/cyprienruffino/reNix), add the repo to
+your configuration's flake inputs:
 
 ```nix
 dice = { url = "git+https://github.com/cyprienruffino/remarkable-dice?submodules=1"; flake = false; };
@@ -48,10 +59,6 @@ and the app to its home-manager configuration:
 ```nix
 remarkable.appload.apps.dice.src = inputs.dice;
 ```
-
-Otherwise, build it (below) and copy `dist/dice` to
-`/home/root/xovi/exthome/appload/dice` on the tablet, then tap Reload in
-AppLoad's menu.
 
 ## Your data
 
