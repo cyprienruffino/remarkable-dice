@@ -68,8 +68,8 @@ Everything is in `~/.local/share/dice/` on the tablet:
 ## Building
 
 Clone with its submodule (`git clone --recursive`), then, in the dev shell
-of [remarkable-appload-devtools](https://github.com/cyprienruffino/remarkable-appload-devtools)
-(`nix develop github:cyprienruffino/remarkable-appload-devtools`):
+of [renix-devtools](https://github.com/cyprienruffino/reNix-devtools)
+(`nix develop github:cyprienruffino/reNix-devtools`):
 
 ```sh
 # For the PC, to try it with appload-run
