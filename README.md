@@ -1,8 +1,7 @@
 # Dice & Life
 
 Life counters, dice and a Magic: The Gathering match tracker for the
-reMarkable Paper Pro and Paper Pro Move, as an
-[AppLoad](https://github.com/asivery/rm-appload) app.
+reMarkable Paper Pro and Paper Pro Move.
 
 <img src="docs/life.png" width="320" alt="Life counters for 4 players"> <img src="docs/dice.png" width="320" alt="Rolling 5 d20">
 
@@ -29,26 +28,35 @@ reMarkable Paper Pro and Paper Pro Move, as an
 
 A game in progress survives closing the app.
 
-## Installing
+## Install
 
-The tablet needs [xovi](https://github.com/asivery/xovi) and AppLoad. For
-writing at the pen's native speed, it also needs
-[xochitl-helpers](https://github.com/cyprienruffino/xochitl-helpers)' xovi
-extension; without it the notes still work, drawn more slowly.
+You need a tablet in developer mode, with
+[xovi](https://github.com/asivery/xovi) and
+[AppLoad](https://github.com/asivery/rm-appload). The easiest way to get
+them is [Vellum](https://github.com/vellum-dev/vellum-cli):
+`vellum add appload`.
 
-To install the latest release from a PC, with the tablet in developer mode
-and connected over USB (or replace `10.11.99.1` with its address on Wi-Fi):
+Then, from a PC, with the tablet connected over USB (or use its Wi-Fi
+address instead of `10.11.99.1`):
 
 ```sh
 curl -L https://github.com/cyprienruffino/remarkable-dice/releases/latest/download/dice-aarch64.tar.gz | ssh root@10.11.99.1 'tar -xzf - -C /home/root/xovi/exthome/appload/'
 ```
 
-then tap **Reload** in AppLoad's menu. To update, run it again with the app
-closed. SSH asks for the tablet's password, shown in its settings on the
-*Copyrights and licenses* page.
+and tap **Reload** in AppLoad's menu. SSH asks for the tablet's password,
+shown in Settings, on the *Copyrights and licenses* page.
 
-Or, with [reNix](https://github.com/cyprienruffino/reNix), add the repo to
-your configuration's flake inputs:
+- **Update**: run the same command, with the app closed.
+- **Uninstall**: `ssh root@10.11.99.1 rm -r /home/root/xovi/exthome/appload/dice`.
+
+For writing at the pen's native speed, also install the xovi extension of
+[xochitl-helpers](https://github.com/cyprienruffino/xochitl-helpers).
+Without it, writing still works, drawn more slowly.
+
+### With reNix
+
+If you use [reNix](https://github.com/cyprienruffino/reNix), add the repo
+to your configuration's flake inputs:
 
 ```nix
 dice = { url = "git+https://github.com/cyprienruffino/remarkable-dice?submodules=1"; flake = false; };
@@ -74,21 +82,4 @@ Everything is in `~/.local/share/dice/` on the tablet:
 
 ## Building
 
-Clone with its submodule (`git clone --recursive`), then, in the dev shell
-of [reNix-devtools](https://github.com/cyprienruffino/reNix-devtools)
-(`nix develop github:cyprienruffino/reNix-devtools`):
-
-```sh
-# For the PC, to try it with appload-run
-cmake -B build-pc -G Ninja && cmake --build build-pc
-cmake --install build-pc --prefix dist-pc/dice
-appload-run dist-pc/dice
-
-# For the tablet
-cmake -B build-rm -G Ninja -DCMAKE_TOOLCHAIN_FILE=$RM_TOOLCHAIN_FILE && cmake --build build-rm
-cmake --install build-rm --prefix dist/dice
-rm-deploy dist/dice
-```
-
-The frontend is in `ui/` (QML); the backend, in `backend/` (C++), saves the
-state and reads and writes the matches' files. The JSON is handled in QML.
+See [docs/development.md](docs/development.md).
